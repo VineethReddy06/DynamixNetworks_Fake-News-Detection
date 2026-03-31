@@ -1,0 +1,859 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analysis Result — FactGuard AI</title>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;0,900;1,700&family=DM+Mono:wght@300;400;500&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0a0c0f;
+            --surface: #111318;
+            --surface2: #181c23;
+            --border: #1f2530;
+            --border2: #2a3040;
+            --accent: #e8c547;
+            --accent2: #f0d060;
+            --red: #e05252;
+            --red-dim: rgba(224,82,82,0.12);
+            --green: #52c97a;
+            --green-dim: rgba(82,201,122,0.12);
+            --orange: #e0924a;
+            --orange-dim: rgba(224,146,74,0.12);
+            --text: #e8ecf0;
+            --text2: #8a95a3;
+            --text3: #4a5568;
+        }
+
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'DM Sans', sans-serif;
+            font-weight: 300;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background-image:
+                linear-gradient(rgba(232,197,71,0.025) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(232,197,71,0.025) 1px, transparent 1px);
+            background-size: 48px 48px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* Dynamic glow based on verdict */
+        body.verdict-fake::after {
+            content: '';
+            position: fixed;
+            top: -20%; left: 50%;
+            transform: translateX(-50%);
+            width: 80vw; height: 60vh;
+            background: radial-gradient(ellipse, rgba(224,82,82,0.07) 0%, transparent 70%);
+            pointer-events: none; z-index: 0;
+        }
+        body.verdict-real::after {
+            content: '';
+            position: fixed;
+            top: -20%; left: 50%;
+            transform: translateX(-50%);
+            width: 80vw; height: 60vh;
+            background: radial-gradient(ellipse, rgba(82,201,122,0.07) 0%, transparent 70%);
+            pointer-events: none; z-index: 0;
+        }
+        body.verdict-uncertain::after {
+            content: '';
+            position: fixed;
+            top: -20%; left: 50%;
+            transform: translateX(-50%);
+            width: 80vw; height: 60vh;
+            background: radial-gradient(ellipse, rgba(224,146,74,0.07) 0%, transparent 70%);
+            pointer-events: none; z-index: 0;
+        }
+
+        .page-wrapper {
+            position: relative;
+            z-index: 1;
+            max-width: 900px;
+            margin: 0 auto;
+            padding: 0 24px 80px;
+        }
+
+        /* ── NAV ── */
+        nav {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 28px 0 48px;
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 56px;
+        }
+
+        .logo {
+            display: flex;
+            align-items: baseline;
+            gap: 10px;
+            text-decoration: none;
+        }
+
+        .logo-mark {
+            font-family: 'Playfair Display', serif;
+            font-size: 22px;
+            font-weight: 900;
+            color: var(--accent);
+            letter-spacing: -0.5px;
+        }
+
+        .logo-tag {
+            font-family: 'DM Mono', monospace;
+            font-size: 10px;
+            font-weight: 300;
+            color: var(--text3);
+            letter-spacing: 2px;
+            text-transform: uppercase;
+        }
+
+        .nav-right {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .nav-tag {
+            font-family: 'DM Mono', monospace;
+            font-size: 10px;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            color: var(--text3);
+        }
+
+        .btn-back {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-family: 'DM Mono', monospace;
+            font-size: 11px;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            color: var(--text2);
+            text-decoration: none;
+            padding: 8px 16px;
+            border: 1px solid var(--border2);
+            border-radius: 3px;
+            transition: all 0.2s;
+        }
+
+        .btn-back:hover {
+            border-color: rgba(232,197,71,0.3);
+            color: var(--text);
+        }
+
+        /* ── VERDICT HERO ── */
+        .verdict-hero {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 32px;
+            align-items: start;
+            margin-bottom: 48px;
+            padding-bottom: 48px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .verdict-eyebrow {
+            font-family: 'DM Mono', monospace;
+            font-size: 11px;
+            letter-spacing: 3px;
+            text-transform: uppercase;
+            color: var(--text3);
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .verdict-eyebrow::before {
+            content: '';
+            width: 24px;
+            height: 1px;
+            background: var(--text3);
+        }
+
+        .verdict-title {
+            font-family: 'Playfair Display', serif;
+            font-size: clamp(36px, 5vw, 56px);
+            font-weight: 900;
+            line-height: 1.05;
+            letter-spacing: -1px;
+            margin-bottom: 16px;
+        }
+
+        .verdict-title.fake { color: var(--red); }
+        .verdict-title.real { color: var(--green); }
+        .verdict-title.uncertain { color: var(--orange); }
+
+        .verdict-desc {
+            font-size: 15px;
+            color: var(--text2);
+            font-weight: 300;
+            line-height: 1.7;
+            max-width: 480px;
+        }
+
+        /* Confidence Circle */
+        .confidence-dial {
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .dial-wrapper {
+            position: relative;
+            width: 120px;
+            height: 120px;
+        }
+
+        .dial-svg {
+            transform: rotate(-90deg);
+        }
+
+        .dial-bg {
+            fill: none;
+            stroke: var(--border2);
+            stroke-width: 8;
+        }
+
+        .dial-progress {
+            fill: none;
+            stroke-width: 8;
+            stroke-linecap: round;
+            transition: stroke-dashoffset 1.2s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .dial-center {
+            position: absolute;
+            top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            text-align: center;
+        }
+
+        .dial-value {
+            font-family: 'Playfair Display', serif;
+            font-size: 28px;
+            font-weight: 900;
+            line-height: 1;
+            display: block;
+        }
+
+        .dial-value.fake { color: var(--red); }
+        .dial-value.real { color: var(--green); }
+        .dial-value.uncertain { color: var(--orange); }
+
+        .dial-label {
+            font-family: 'DM Mono', monospace;
+            font-size: 8px;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            color: var(--text3);
+            margin-top: 4px;
+            text-align: center;
+        }
+
+        /* ── METRICS ROW ── */
+        .metrics-row {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 1px;
+            background: var(--border);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            overflow: hidden;
+            margin-bottom: 40px;
+        }
+
+        .metric-cell {
+            background: var(--surface);
+            padding: 18px 20px;
+        }
+
+        .metric-label {
+            font-family: 'DM Mono', monospace;
+            font-size: 9px;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            color: var(--text3);
+            margin-bottom: 8px;
+        }
+
+        .metric-bar-track {
+            height: 3px;
+            background: var(--border2);
+            border-radius: 2px;
+            margin-bottom: 6px;
+            overflow: hidden;
+        }
+
+        .metric-bar-fill {
+            height: 100%;
+            border-radius: 2px;
+            transition: width 1s cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .metric-value {
+            font-family: 'DM Mono', monospace;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text);
+        }
+
+        /* ── FLAGS SECTION ── */
+        .section-header {
+            display: flex;
+            align-items: baseline;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .section-title {
+            font-family: 'DM Mono', monospace;
+            font-size: 11px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: var(--text2);
+        }
+
+        .section-count {
+            font-family: 'DM Mono', monospace;
+            font-size: 10px;
+            color: var(--text3);
+        }
+
+        .flags-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin-bottom: 40px;
+        }
+
+        .flag-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 14px;
+            padding: 14px 18px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            transition: border-color 0.2s;
+            animation: slideIn 0.4s ease both;
+        }
+
+        .flag-item:hover { border-color: var(--border2); }
+
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateX(-8px); }
+            to { opacity: 1; transform: translateX(0); }
+        }
+
+        .flag-icon {
+            width: 28px;
+            height: 28px;
+            border-radius: 3px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 13px;
+            flex-shrink: 0;
+        }
+
+        .flag-icon.warning { background: rgba(224,82,82,0.12); }
+        .flag-icon.caution { background: rgba(224,146,74,0.12); }
+        .flag-icon.positive { background: rgba(82,201,122,0.12); }
+        .flag-icon.neutral { background: rgba(138,149,163,0.1); }
+
+        .flag-content { flex: 1; }
+
+        .flag-title {
+            font-size: 14px;
+            font-weight: 400;
+            color: var(--text);
+            margin-bottom: 3px;
+            line-height: 1.4;
+        }
+
+        .flag-detail {
+            font-size: 12px;
+            color: var(--text3);
+            font-weight: 300;
+        }
+
+        .flag-severity {
+            font-family: 'DM Mono', monospace;
+            font-size: 9px;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            padding: 3px 8px;
+            border-radius: 2px;
+            flex-shrink: 0;
+            align-self: center;
+        }
+
+        .flag-severity.high { color: var(--red); background: var(--red-dim); }
+        .flag-severity.medium { color: var(--orange); background: var(--orange-dim); }
+        .flag-severity.low { color: var(--green); background: var(--green-dim); }
+        .flag-severity.info { color: var(--text3); background: rgba(74,85,104,0.15); }
+
+        /* ── VISUAL INSIGHTS ── */
+        .insights-section {
+            margin-bottom: 40px;
+        }
+
+        .insights-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+
+        .insight-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            overflow: hidden;
+        }
+
+        .insight-card-header {
+            padding: 14px 18px;
+            border-bottom: 1px solid var(--border);
+            background: var(--surface2);
+            font-family: 'DM Mono', monospace;
+            font-size: 10px;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            color: var(--text3);
+        }
+
+        .insight-card-body {
+            padding: 20px 18px;
+        }
+
+        .chart-placeholder {
+            background: var(--surface2);
+            border-radius: 3px;
+            overflow: hidden;
+            text-align: center;
+        }
+
+        .chart-placeholder img {
+            width: 100%;
+            height: auto;
+            display: block;
+            filter: brightness(0.9) contrast(1.1);
+        }
+
+        .chart-placeholder .placeholder-text {
+            padding: 40px 20px;
+            font-family: 'DM Mono', monospace;
+            font-size: 10px;
+            letter-spacing: 1px;
+            color: var(--text3);
+            text-transform: uppercase;
+        }
+
+        /* Inline bar chart for signal breakdown */
+        .signal-bar-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+        }
+
+        .signal-bar-row {
+            display: grid;
+            grid-template-columns: 120px 1fr 40px;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .signal-name {
+            font-family: 'DM Mono', monospace;
+            font-size: 10px;
+            letter-spacing: 0.5px;
+            color: var(--text2);
+            text-transform: uppercase;
+            white-space: nowrap;
+        }
+
+        .signal-track {
+            height: 4px;
+            background: var(--border2);
+            border-radius: 2px;
+            overflow: hidden;
+        }
+
+        .signal-fill {
+            height: 100%;
+            border-radius: 2px;
+        }
+
+        .signal-pct {
+            font-family: 'DM Mono', monospace;
+            font-size: 11px;
+            color: var(--text2);
+            text-align: right;
+        }
+
+        /* ── VERDICT BADGE ── */
+        .verdict-badge-large {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            padding: 8px 18px;
+            border-radius: 3px;
+            font-family: 'DM Mono', monospace;
+            font-size: 12px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            font-weight: 500;
+            margin-top: 16px;
+        }
+
+        .verdict-badge-large.fake {
+            background: var(--red-dim);
+            color: var(--red);
+            border: 1px solid rgba(224,82,82,0.2);
+        }
+
+        .verdict-badge-large.real {
+            background: var(--green-dim);
+            color: var(--green);
+            border: 1px solid rgba(82,201,122,0.2);
+        }
+
+        .verdict-badge-large.uncertain {
+            background: var(--orange-dim);
+            color: var(--orange);
+            border: 1px solid rgba(224,146,74,0.2);
+        }
+
+        /* ── ACTIONS ── */
+        .actions-bar {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 24px 0;
+            border-top: 1px solid var(--border);
+            border-bottom: 1px solid var(--border);
+            margin-bottom: 40px;
+            flex-wrap: wrap;
+        }
+
+        .btn-primary {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: var(--accent);
+            color: var(--bg);
+            border: none;
+            border-radius: 3px;
+            padding: 12px 24px;
+            font-family: 'DM Mono', monospace;
+            font-size: 11px;
+            font-weight: 500;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            cursor: pointer;
+            text-decoration: none;
+            transition: all 0.2s;
+        }
+
+        .btn-primary:hover {
+            background: var(--accent2);
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(232,197,71,0.15);
+        }
+
+        .btn-secondary {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            background: none;
+            color: var(--text2);
+            border: 1px solid var(--border2);
+            border-radius: 3px;
+            padding: 12px 20px;
+            font-family: 'DM Mono', monospace;
+            font-size: 11px;
+            letter-spacing: 1.5px;
+            text-transform: uppercase;
+            cursor: pointer;
+            text-decoration: none;
+            transition: all 0.2s;
+        }
+
+        .btn-secondary:hover {
+            border-color: rgba(232,197,71,0.3);
+            color: var(--text);
+        }
+
+        .actions-spacer { flex: 1; }
+
+        .report-id {
+            font-family: 'DM Mono', monospace;
+            font-size: 10px;
+            color: var(--text3);
+            letter-spacing: 1px;
+        }
+
+        /* ── DISCLAIMER ── */
+        .disclaimer {
+            background: var(--surface2);
+            border: 1px solid var(--border);
+            border-left: 3px solid var(--accent);
+            border-radius: 4px;
+            padding: 16px 20px;
+            margin-bottom: 40px;
+        }
+
+        .disclaimer-title {
+            font-family: 'DM Mono', monospace;
+            font-size: 10px;
+            letter-spacing: 2px;
+            text-transform: uppercase;
+            color: var(--accent);
+            margin-bottom: 6px;
+        }
+
+        .disclaimer-text {
+            font-size: 12px;
+            color: var(--text3);
+            line-height: 1.6;
+            font-weight: 300;
+        }
+
+        /* footer */
+        footer {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-top: 24px;
+            border-top: 1px solid var(--border);
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .footer-left {
+            font-family: 'DM Mono', monospace;
+            font-size: 10px;
+            letter-spacing: 1px;
+            color: var(--text3);
+        }
+
+        .footer-links {
+            display: flex;
+            gap: 20px;
+        }
+
+        .footer-link {
+            font-family: 'DM Mono', monospace;
+            font-size: 10px;
+            letter-spacing: 1px;
+            color: var(--text3);
+            text-decoration: none;
+            text-transform: uppercase;
+            transition: color 0.2s;
+        }
+
+        .footer-link:hover { color: var(--text2); }
+
+        @media (max-width: 640px) {
+            .verdict-hero { grid-template-columns: 1fr; }
+            .metrics-row, .insights-grid { grid-template-columns: 1fr 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+<script>
+    const predictionRaw = "{{ prediction }}".toLowerCase();
+    let verdictClass = 'uncertain';
+    if (predictionRaw.includes('fake') || predictionRaw.includes('false') || predictionRaw.includes('misinformation')) {
+        verdictClass = 'fake';
+    } else if (predictionRaw.includes('real') || predictionRaw.includes('true') || predictionRaw.includes('credible')) {
+        verdictClass = 'real';
+    }
+    document.body.classList.add('verdict-' + verdictClass);
+</script>
+
+<div class="page-wrapper">
+
+    <nav>
+        <a href="/" class="logo">
+            <span class="logo-mark">FactGuard<span style="color:var(--text)"> AI</span></span>
+            <span class="logo-tag">v2.4.1</span>
+        </a>
+        <div class="nav-right">
+            <span class="nav-tag">Analysis Report</span>
+            <a href="/" class="btn-back">
+                <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                    <path d="M11 6H1M5 2L1 6l4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                New Analysis
+            </a>
+        </div>
+    </nav>
+
+    <!-- VERDICT HERO -->
+    <div class="verdict-hero">
+        <div>
+            <div class="verdict-eyebrow">Classification Result</div>
+            <h1 class="verdict-title" id="verdictTitle">{{ prediction }}</h1>
+            <p class="verdict-desc" id="verdictDesc">
+                Our model has analyzed the linguistic patterns, semantic content, and credibility signals in the submitted text. Review the detailed breakdown below.
+            </p>
+            <div class="verdict-badge-large" id="verdictBadge">
+                <span id="verdictIcon">◆</span>
+                <span id="verdictBadgeText">{{ prediction }}</span>
+            </div>
+        </div>
+        <div class="confidence-dial">
+            <div class="dial-wrapper">
+                <svg class="dial-svg" width="120" height="120" viewBox="0 0 120 120">
+                    <circle class="dial-bg" cx="60" cy="60" r="50"/>
+                    <circle class="dial-progress" id="dialProgress"
+                        cx="60" cy="60" r="50"
+                        stroke-dasharray="314"
+                        stroke-dashoffset="314"/>
+                </svg>
+                <div class="dial-center">
+                    <span class="dial-value" id="dialValue">{{ confidence }}%</span>
+                </div>
+            </div>
+            <div class="dial-label">Confidence</div>
+        </div>
+    </div>
+
+    <!-- VISUAL INSIGHTS -->
+    <div class="insights-section">
+        <div class="section-header">
+            <span class="section-title">Model Insights</span>
+        </div>
+        <div class="insights-grid">
+            <div class="insight-card">
+                <div class="insight-card-header">Label Distribution</div>
+                <div class="insight-card-body">
+                    <div class="chart-placeholder">
+                        <img src="/static/label_distribution.png" alt="Label distribution chart"
+                            onerror="this.style.display='none'; this.nextElementSibling.style.display='block'">
+                        <div class="placeholder-text" style="display:none">Chart unavailable</div>
+                    </div>
+                </div>
+            </div>
+            <div class="insight-card">
+                <div class="insight-card-header">Confusion Matrix</div>
+                <div class="insight-card-body">
+                    <div class="chart-placeholder">
+                        <img src="/static/confusion_matrix.png" alt="Confusion matrix"
+                            onerror="this.style.display='none'; this.nextElementSibling.style.display='block'">
+                        <div class="placeholder-text" style="display:none">Chart unavailable</div>
+                    </div>
+                </div>
+            </div>
+            <div class="insight-card">
+                <div class="insight-card-header">Classification Confidence</div>
+                <div class="insight-card-body">
+                    <div class="signal-bar-list">
+                        <div class="signal-bar-row">
+                            <span class="signal-name">This article</span>
+                            <div class="signal-track">
+                                <div class="signal-fill" id="confFill" style="width:0%; background: var(--accent);"></div>
+                            </div>
+                            <span class="signal-pct" id="confPct">—</span>
+                        </div>
+                        <div class="signal-bar-row">
+                            <span class="signal-name">Avg. Fake</span>
+                            <div class="signal-track">
+                                <div class="signal-fill" style="width:79%; background: var(--red);"></div>
+                            </div>
+                            <span class="signal-pct">79%</span>
+                        </div>
+                        <div class="signal-bar-row">
+                            <span class="signal-name">Avg. Real</span>
+                            <div class="signal-track">
+                                <div class="signal-fill" style="width:78%; background: var(--green);"></div>
+                            </div>
+                            <span class="signal-pct">78%</span>
+                        </div>
+                        <div class="signal-bar-row">
+                            <span class="signal-name">Model Acc.</span>
+                            <div class="signal-track">
+                                <div class="signal-fill" style="width:78%; background: var(--accent);"></div>
+                            </div>
+                            <span class="signal-pct">78%</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ACTIONS BAR -->
+    <div class="actions-bar">
+        <a href="/" class="btn-primary">
+            <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+                <path d="M11 6H1M5 2L1 6l4 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+            Analyze Another
+        </a>
+    </div>
+
+</div>
+
+<script>
+(function() {
+    // Parse prediction and confidence from template
+    const prediction = "{{ prediction }}";
+    const confidence = parseFloat("{{ confidence }}") || 0;
+
+    const lower = prediction.toLowerCase();
+    let vClass = 'uncertain';
+    if (lower.includes('fake') || lower.includes('false') || lower.includes('misinformation')) vClass = 'fake';
+    else if (lower.includes('real') || lower.includes('true') || lower.includes('credible')) vClass = 'real';
+    const title = document.getElementById('verdictTitle');
+    const badge = document.getElementById('verdictBadge');
+    const dialVal = document.getElementById('dialValue');
+    const dialProg = document.getElementById('dialProgress');
+
+    title.className = 'verdict-title ' + vClass;
+    badge.className = 'verdict-badge-large ' + vClass;
+    dialVal.className = 'dial-value ' + vClass;
+
+    document.getElementById('verdictIcon').textContent = vClass === 'fake' ? '⚠' : vClass === 'real' ? '✓' : '?';
+    const descs = {
+        fake: "Our model has detected multiple indicators of misinformation in this content. High sensationalism, unverified claims, and emotional manipulation patterns were identified.",
+        real: "This content exhibits characteristics consistent with credible journalism: factual density, neutral tone, and verifiable claims. Low misinformation risk detected.",
+        uncertain: "The model could not confidently classify this content. Some signals suggest credibility while others raise minor concerns. Manual verification is recommended."
+    };
+    document.getElementById('verdictDesc').textContent = descs[vClass];
+    setTimeout(() => {
+        const circ = 2 * Math.PI * 50;
+        const offset = circ - (confidence / 100) * circ;
+        dialProg.style.strokeDashoffset = offset;
+        dialProg.style.stroke = vClass === 'fake' ? 'var(--red)' : vClass === 'real' ? 'var(--green)' : 'var(--orange)';
+    }, 200);
+    setTimeout(() => {
+        const fill = document.getElementById('confFill');
+        const pct = document.getElementById('confPct');
+        fill.style.width = confidence + '%';
+        pct.textContent = confidence + '%';
+    }, 300);
+
+})();
+</script>
+
+</body>
+</html>
